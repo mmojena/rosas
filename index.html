@@ -47,7 +47,7 @@
   #abrir { font-size: clamp(20px, 3vw, 30px) !important; color: #ff8b9c !important; }
   #abrir::after { content: "_"; color: #ff5a72; animation: pisca 1.1s steps(1) infinite; }
   #mudo { text-decoration: underline; text-underline-offset: 4px; }
-  #capa p { margin: 0; min-height: 3.2em; max-width: 34ch; }
+  #capa p { margin: 0; min-height: 3.2em; max-width: 36ch; padding: 0 12px; }
   @keyframes pisca { 50% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { #abrir::after { animation: none; } }
   #aviso { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 400 18px/1.6 var(--mono); }
@@ -866,12 +866,21 @@ function abre(comecar) {
 function semSom() { som = null; $('#som')?.remove(); }
 function falhou() { semSom(); if (quer) abre(true); else recado('a música não está disponível agora'); }
 $('#abrir').onclick = () => {
+  som?.playVideo(); if (quer) return;                        // se o player ainda carrega, onReady toca
   quer = true; if (!$('#som')) return falhou();
-  recado('carregando a música…'); som?.playVideo();   // se o player ainda carrega, onReady toca
-  setTimeout(() => { if (aberto) return; som ? pedeToque() : falhou(); }, 6000);
+  recado('carregando a música…');
+  let seg = 0, m0;
+  const id = setInterval(() => {
+    if (aberto) return clearInterval(id);
+    const m = som?.getCurrentTime();                         // tempo andando sem a música tocar: é anúncio
+    if (++seg > 1 && m !== m0) aponta('a música já vem: o YouTube abriu um anúncio. Quando aparecer "Pular", toque nele');
+    else if (seg > 6) som ? pedeToque() : falhou();
+    m0 = m;
+  }, 1000);
 };
 $('#mudo').onclick = () => { som?.destroy(); semSom(); abre(!matchMedia('(prefers-reduced-motion: reduce)').matches); };
-function pedeToque() { if (!aberto) { recado('toque no play do vídeo, no canto da tela'); $('#som')?.classList.add('toque'); } }
+function aponta(t) { if (!aberto) { recado(t); $('#som')?.classList.add('toque'); } }
+const pedeToque = () => aponta('toque no play do vídeo, no canto da tela');
 window.onYouTubeIframeAPIReady = () => {
   if (!$('#som')) return;
   const p = new YT.Player('som', {

@@ -16,7 +16,7 @@ A história começa no botão "abrir presente" (os navegadores só liberam som d
 
 ## Música
 
-*Solace*, de Txmy, tocada pelo player oficial do YouTube: o arquivo não fica neste repositório. As regras do YouTube pedem o player visível, sem nada por cima e com pelo menos 200×200 px. O segundo 0 da história cai no segundo 20 da faixa. Se a música não carregar, a história roda sem ela.
+*Solace*, de Txmy, tocada pelo player oficial do YouTube: o arquivo não fica neste repositório. As regras do YouTube pedem o player visível, sem nada por cima e com pelo menos 200×200 px. O segundo 0 da história cai no segundo 20 da faixa. O YouTube pode passar um anúncio antes: a história espera e começa junto com a música. Se a música não carregar, a história roda sem ela.
 
 ## Onde mexer
 
