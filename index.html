@@ -37,10 +37,24 @@
   }
   #botao:hover, #botao:focus-visible { opacity: 1; }
   #botao:focus-visible { outline: 2px solid #f2c879; outline-offset: 2px; }
+  #som { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 200px; height: 200px; border: 0; }
+  #som.toque { outline: 2px solid #f2c879; outline-offset: 4px; }
+  #capa { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; font: 400 14px/1.6 var(--mono); color: #b9c4c0; transition: opacity .6s, visibility .6s; pointer-events: none; }
+  body:has(#capa:not(.fora)) { overflow: hidden; }
+  #capa.fora { opacity: 0; visibility: hidden; }
+  #capa button { min-height: 44px; padding: 0 14px; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; pointer-events: auto; }
+  #capa button:focus-visible { outline: 2px solid #f2c879; outline-offset: 2px; }
+  #abrir { font-size: clamp(20px, 3vw, 30px) !important; color: #ff8b9c !important; }
+  #abrir::after { content: "_"; color: #ff5a72; animation: pisca 1.1s steps(1) infinite; }
+  #mudo { text-decoration: underline; text-underline-offset: 4px; }
+  #capa p { margin: 0; min-height: 3.2em; max-width: 34ch; }
+  @keyframes pisca { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #abrir::after { animation: none; } }
   #aviso { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; padding: 24px; font: 400 18px/1.6 var(--mono); }
   #aviso[hidden] { display: none; }
 
   @media (max-aspect-ratio: 1/1) {
+    body:has(#som) #codigo { right: calc(228px + env(safe-area-inset-right)); }
     #codigo { left: 5vw; right: 5vw; width: auto; bottom: max(4vh, env(safe-area-inset-bottom)); font-size: clamp(9px, 2.45vw, 17px); }
     #codigo::before { inset: -9vh -5vw -10vh; background: linear-gradient(transparent, rgb(0 0 0 / .82) 32%); }
     #codigo pre { height: calc(1.62em * 12); }
@@ -53,7 +67,13 @@
 <p class="sr">Animação: diante de uma cortina feita de zeros e uns, uma rosa desabrocha e vira um buquê. A cortina se abre e se desfaz, revelando um campo de rosas sob a lua. No fim, o campo some e surge a mensagem Feliz Natal com um coração.</p>
 <canvas id="tela" aria-hidden="true"></canvas>
 <div id="codigo" aria-hidden="true"><header><span>rosas.glsl</span><span><i>●</i> rodando</span></header><pre></pre></div>
-<button id="botao" type="button">pausar</button>
+<button id="botao" type="button" hidden>pausar</button>
+<div id="som"></div>
+<div id="capa">
+  <button id="abrir" type="button">&gt; abrir presente</button>
+  <p id="recado" role="status">com som ♪ Solace, de Txmy</p>
+  <button id="mudo" type="button">abrir sem música</button>
+</div>
 <div id="aviso" hidden>Feliz Natal ♥<br>Seu navegador não tem WebGL2 para mostrar as rosas.</div>
 
 <script type="module">
@@ -84,7 +104,7 @@ function curva(ks, t) {
 }
 
 const gl = tela.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-if (!gl) { $('#aviso').hidden = false; painel.remove(); botao.remove(); document.body.style.height = '100vh'; throw new Error('WebGL2 indisponível'); }
+if (!gl) { $('#aviso').hidden = false; painel.remove(); botao.remove(); $('#capa').remove(); $('#som').remove(); document.body.style.height = '100vh'; throw new Error('WebGL2 indisponível'); }
 const HDR = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
 const LEVE = matchMedia('(pointer: coarse)').matches;   // celular: menos caracteres, mesma cena
 
@@ -821,7 +841,7 @@ function digita(t) {
 }
 
 // ───────────────────────── filme automático + rolagem ─────────────────────────
-let T = 0, clock = 0, antes = 0, tocando = !matchMedia('(prefers-reduced-motion: reduce)').matches, toque = -1e9, esperado = 0, lentos = 0, nitido = false;
+let T = 0, clock = 0, antes = 0, tocando = false, toque = -1e9, esperado = 0, lentos = 0, nitido = false;
 history.scrollRestoration = 'manual'; scrollTo(0, 0);
 const maximo = () => document.documentElement.scrollHeight - innerHeight;
 const mexeu = () => { toque = performance.now(); };
@@ -829,7 +849,49 @@ for (const e of ['wheel', 'touchstart', 'touchmove', 'touchend']) addEventListen
 addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End)/.test(e.key) || (e.key === ' ' && document.activeElement !== botao)) mexeu(); });
 addEventListener('scroll', () => { if (Math.abs(scrollY - esperado) > 3) mexeu(); }, { passive: true });
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = e.clientY / innerHeight * 2 - 1; } }, { passive: true });
-botao.onclick = () => { if (T >= DUR - .05) { T = 0; tocando = true; toque = -1e9; } else tocando = !tocando; };
+botao.onclick = () => {
+  if (T >= DUR - .05) { T = 0; tocando = arrastou = true; toque = -1e9; } else tocando = !tocando;
+  if (som) tocando ? som.playVideo() : som.pauseVideo();
+};
+
+// ───────────────────────── música: player oficial do YouTube, que precisa ficar visível e com 200×200 no mínimo ─────────────────────────
+const MUSICA = 'nXgNJ4fO0AM', INICIO = 20;                  // o segundo 0 da história cai no segundo 20 da faixa
+let som = null, estado = -1, arrastou = false, pulo = -1e9, desde = 0, aberto = false, quer = false, refez = false;
+const recado = t => { $('#recado').textContent = t; };
+function abre(comecar) {
+  if (aberto) return; aberto = true;
+  $('#capa').classList.add('fora'); $('#som')?.classList.remove('toque'); botao.hidden = false;
+  tocando = comecar; toque = -1e9; arrastou = false;
+}
+function semSom() { som = null; $('#som')?.remove(); }
+function falhou() { semSom(); if (quer) abre(true); else recado('a música não está disponível agora'); }
+$('#abrir').onclick = () => {
+  quer = true; if (!$('#som')) return falhou();
+  recado('carregando a música…'); som?.playVideo();   // se o player ainda carrega, onReady toca
+  setTimeout(() => { if (aberto) return; som ? pedeToque() : falhou(); }, 6000);
+};
+$('#mudo').onclick = () => { som?.destroy(); semSom(); abre(!matchMedia('(prefers-reduced-motion: reduce)').matches); };
+function pedeToque() { if (!aberto) { recado('toque no play do vídeo, no canto da tela'); $('#som')?.classList.add('toque'); } }
+window.onYouTubeIframeAPIReady = () => {
+  if (!$('#som')) return;
+  const p = new YT.Player('som', {
+    width: 200, height: 200, videoId: MUSICA, host: 'https://www.youtube-nocookie.com',
+    playerVars: { start: INICIO, controls: 0, playsinline: 1, rel: 0, disablekb: 1, origin: location.origin },
+    events: {
+      onReady: () => { if (!$('#som')) return; som = p; p.getIframe().title = 'Música: Solace, de Txmy'; if (quer) p.playVideo(); },
+      onStateChange: e => {
+        if (!som) return; estado = e.data; desde = performance.now();
+        if (estado === 1) { abre(true); tocando = true; }
+        if (estado === 2 && aberto && !document.hidden) tocando = false;
+        if (estado === 0) { tocando = false; som.cueVideoById(MUSICA, INICIO); }   // fim da faixa: volta à capa, pronta para "ver de novo"
+      },
+      onAutoplayBlocked: pedeToque,
+      onError: () => { if (som && aberto && !refez) { refez = true; som.loadVideoById(MUSICA, INICIO + T); } else falhou(); },   // caiu no meio: tenta mais uma vez, do ponto certo
+    },
+  });
+};
+document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api', onerror: falhou }));
+document.addEventListener('visibilitychange', () => { if (som && aberto && tocando) document.hidden ? som.pauseVideo() : som.playVideo(); });
 
 function passo(agora) {
   const bruto = (agora - antes) / 1000, dt = Math.min(bruto, .05); antes = agora;
@@ -839,8 +901,15 @@ function passo(agora) {
   }
   if (T < 37) nitido = false; else if (!nitido) { nitido = true; escala = 1; lentos = 0; }   // o final é leve: volta à nitidez total
   clock += dt; mouse.sx += (mouse.x - mouse.sx) * dt * 2.5; mouse.sy += (mouse.y - mouse.sy) * dt * 2.5;
-  if (tocando && agora - toque > 1100) { T = Math.min(DUR, T + dt); esperado = T / DUR * maximo(); scrollTo(0, esperado); }
-  else { T += (clamp(scrollY / maximo()) * DUR - T) * (1 - Math.exp(-dt * 7)); esperado = scrollY; }
+  if (tocando && agora - toque > 1100) {
+    if (!som) T += dt;
+    else if (estado === 1) {                                 // a música é o relógio; só depois de uma rolagem é ela que vai atrás
+      const falta = som.getCurrentTime() - INICIO - T;
+      if (arrastou) { arrastou = false; if (Math.abs(falta) > .5) { som.seekTo(INICIO + T, true); pulo = agora; } }
+      T += agora - pulo < 1000 ? bruto : Math.abs(falta) > 2 ? falta : Math.max(0, bruto + (falta - bruto) * Math.min(1, bruto * 2));
+    } else if (agora - desde > 4000) { T += dt; arrastou = true; }   // internet travou: a história segue e a música a alcança depois
+    T = clamp(T, 0, DUR); esperado = T / DUR * maximo(); scrollTo(0, esperado);
+  } else { if (Math.abs(clamp(scrollY / maximo()) * DUR - T) > .3) arrastou = true; T += (clamp(scrollY / maximo()) * DUR - T) * (1 - Math.exp(-dt * 7)); esperado = scrollY; }
   const rotulo = T >= DUR - .05 ? 'ver de novo' : tocando ? 'pausar' : 'continuar';
   if (botao.textContent !== rotulo) botao.textContent = rotulo;
   digita(T); quadro(T, clock);
